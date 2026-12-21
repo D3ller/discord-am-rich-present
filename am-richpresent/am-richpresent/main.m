@@ -3,25 +3,31 @@
 #import <sys/un.h>
 #import <unistd.h>
 
+#import "AppleMusic.h"
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
 
     NSError *error = nil;
-    NSDictionary *configDictionary =
-        [NSDictionary dictionaryWithContentsOfFile:@"./config.plist"];
-    NSString *clientId = configDictionary[@"CLIENT_ID"];
 
-    if (!configDictionary) {
-      [@{@"CLIENT_ID" : @"YOUR_CLIENT_ID"} writeToFile:@"./config.plist"
-                                            atomically:YES];
-      printf("Edit you CLIENT_ID in config.plist and relaunch the program\n");
+    NSUserDefaults *userDefault =
+        [[NSUserDefaults alloc] initWithSuiteName:@"moe.molly.am-richpresent"];
+    NSString *clientId = [userDefault stringForKey:@"CLIENT_ID"];
+
+    if (clientId == nil) {
+      printf("Missing CLIENT_ID, run:\n"
+             "defaults write moe.molly.am-richpresent CLIENT_ID <your id>\n");
       return EXIT_FAILURE;
     }
 
-    if (!clientId || [clientId isEqualToString:@"YOUR_CLIENT_ID"]) {
-      printf("Missing environnement key, please fill the CLIENT_ID\n");
+    if ([clientId isEqualToString:@"YOUR_CLIENT_ID"]) {
+      printf("Invalid CLINT_ID, run\n"
+             "defaults write moe.molly.am-richpresent CLIENT_ID <your id>\n");
       return EXIT_FAILURE;
     }
+
+    AppleMusic *appleMusic = [[AppleMusic alloc] init];
+    [appleMusic getCurrentSong];
 
     int finalFd = -1;
 
@@ -66,9 +72,10 @@ int main(int argc, const char *argv[]) {
     uint32_t header[2] = {0, (uint32_t)data.length};
     ssize_t sent = write(finalFd, header, sizeof(header));
     if (sent != sizeof(header)) {
-      printf("Impossible d'envoyer l'en-tête\n");
+      // printf("Impossible d'envoyer l'en-tête\n");
       return EXIT_FAILURE;
     }
   }
+
   return EXIT_SUCCESS;
 }
