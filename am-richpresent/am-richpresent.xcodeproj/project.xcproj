@@ -37,9 +37,11 @@
         },
       ],
       "build-settings": {
+        "CODE_SIGN_IDENTITY[sdk=macosx*]": "Apple Development",
         "CODE_SIGN_STYLE": "Automatic",
         "DEVELOPMENT_TEAM": "9R4HC2T69S",
         "ENABLE_HARDENED_RUNTIME": "YES",
+        "PRODUCT_BUNDLE_IDENTIFIER": "moe.molly.am-richpresent",
         "PRODUCT_NAME": "$(TARGET_NAME)",
       },
     },
