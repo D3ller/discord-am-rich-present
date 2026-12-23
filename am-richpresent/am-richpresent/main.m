@@ -5,77 +5,191 @@
 
 #import "AppleMusic.h"
 
-int main(int argc, const char *argv[]) {
-  @autoreleasepool {
+static BOOL sendMessage(int fd, uint32_t type, NSDictionary *dic) {
 
     NSError *error = nil;
 
-    NSUserDefaults *userDefault =
-        [[NSUserDefaults alloc] initWithSuiteName:@"moe.molly.am-richpresent"];
-    NSString *clientId = [userDefault stringForKey:@"CLIENT_ID"];
+    NSData *data = [NSJSONSerialization dataWithJSONObject:dic options:0 error:&error];
+    if (!data) {
+        printf("[ERROR]: %s\n", [error description].UTF8String);
+        return NO;
+    }
+
+    uint32_t header[2] = {type, (uint32_t)data.length};
+    ssize_t sent = write(fd, header, sizeof(header));
+
+    if (sent != sizeof(header)) {
+        return NO;
+    }
+
+    sent = write(fd, data.bytes, data.length);
+    if (sent != (ssize_t)data.length) {
+        return NO;
+    }
+
+    return YES;
+}
+
+static NSDictionary *_Nullable readReply(int fd) {
+
+    NSError *error = nil;
+
+    uint32_t reply[2] = {0};
+    ssize_t received = read(fd, reply, sizeof(reply));
+
+    if (received != sizeof(reply)) {
+        return nil;
+    }
+
+    int responseType = reply[0];
+    int responseSize = reply[1];
+
+    if (responseType == 2) {
+        printf("[ERROR]: Discord closed connection\n");
+        return nil;
+    }
+
+    NSMutableData *body = [NSMutableData dataWithLength:responseSize];
+
+    received = read(fd, body.mutableBytes, body.length);
+    if (received != (ssize_t)body.length) {
+        return nil;
+    }
+
+    NSDictionary *response = [NSJSONSerialization JSONObjectWithData:body options:0 error:&error];
+    if (response == nil) {
+        printf("[ERROR]: %s\n", [error description].UTF8String);
+        return nil;
+    }
+
+    return response;
+}
+
+static BOOL verifyClientId(NSString *clientId) {
 
     if (clientId == nil) {
-      printf("Missing CLIENT_ID, run:\n"
-             "defaults write moe.molly.am-richpresent CLIENT_ID <your id>\n");
-      return EXIT_FAILURE;
+        printf("[ERROR]: Missing CLIENT_ID, run:\n"
+               "defaults write moe.molly.am-richpresent CLIENT_ID <your id>\n");
+        return NO;
     }
 
     if ([clientId isEqualToString:@"YOUR_CLIENT_ID"]) {
-      printf("Invalid CLINT_ID, run\n"
-             "defaults write moe.molly.am-richpresent CLIENT_ID <your id>\n");
-      return EXIT_FAILURE;
+        printf("[ERROR]: Invalid CLIENT_ID, run\n"
+               "defaults write moe.molly.am-richpresent CLIENT_ID <your id>\n");
+        return NO;
     }
 
-    AppleMusic *appleMusic = [[AppleMusic alloc] init];
-    [appleMusic getCurrentSong];
+    return YES;
+}
 
-    int finalFd = -1;
+int main(int argc, const char *argv[]) {
+    @autoreleasepool {
 
-    NSUInteger i = 0;
-    while (i < 10) {
-      NSString *socketPath = [NSString
-          stringWithFormat:@"%@/discord-ipc-%lu", NSTemporaryDirectory(), i];
-      int fd = socket(PF_LOCAL, SOCK_STREAM, 0);
-      struct sockaddr_un address = {0};
-      if (fd == -1) {
-        i++;
-        continue;
-      }
-      address.sun_family = AF_UNIX;
-      strlcpy(address.sun_path, socketPath.UTF8String,
-              sizeof(address.sun_path));
-      if (connect(fd, (struct sockaddr *)&address, sizeof(address)) == 0) {
-        finalFd = fd;
-        break;
-      }
-      close(fd);
-      i++;
+        NSUserDefaults *userDefault =
+            [[NSUserDefaults alloc] initWithSuiteName:@"moe.molly.am-richpresent"];
+        NSString *clientId = [userDefault stringForKey:@"CLIENT_ID"];
+
+        if (!verifyClientId(clientId)) {
+            return EXIT_FAILURE;
+        }
+
+        int finalFd = -1;
+        NSUInteger i = 0;
+
+        while (i < 10) {
+            NSString *socketPath =
+                [NSString stringWithFormat:@"%@/discord-ipc-%lu", NSTemporaryDirectory(), i];
+            int fd = socket(PF_LOCAL, SOCK_STREAM, 0);
+            struct sockaddr_un address = {0};
+            if (fd == -1) {
+                i++;
+                continue;
+            }
+            address.sun_family = AF_UNIX;
+            strlcpy(address.sun_path, socketPath.UTF8String, sizeof(address.sun_path));
+            if (connect(fd, (struct sockaddr *)&address, sizeof(address)) == 0) {
+                finalFd = fd;
+                break;
+            }
+            close(fd);
+            i++;
+        }
+
+        if (finalFd == -1) {
+            printf("[ERROR]: Discord is not connected, open Discord and retry.\n");
+            return EXIT_FAILURE;
+        }
+
+        NSDictionary *payload = @{@"v" : @1, @"client_id" : clientId};
+        if (!sendMessage(finalFd, 0, payload)) {
+            return EXIT_FAILURE;
+        }
+
+        NSDictionary *response = readReply(finalFd);
+        if (response == nil) {
+            return EXIT_FAILURE;
+        }
+
+        if (![response[@"evt"] isEqualToString:@"READY"]) {
+            NSLog(@"[ERROR]: Discord is not ready");
+            return EXIT_FAILURE;
+        }
+
+        NSLog(@"%@", @"Apple Music RPC is Ready");
+
+        AppleMusic *appleMusic = [[AppleMusic alloc] init];
+
+        NSTimer *timer = [NSTimer
+            scheduledTimerWithTimeInterval:15.0
+                                   repeats:YES
+                                     block:^(NSTimer *_Nonnull timer) {
+                                       Track *currentSong = [appleMusic getCurrentSong];
+
+                                       NSMutableDictionary *args = [NSMutableDictionary dictionary];
+                                       args[@"pid"] = @(getpid());
+
+                                       if (currentSong != nil) {
+                                           NSMutableDictionary *activity =
+                                               [NSMutableDictionary dictionary];
+                                           activity[@"type"] = @2;
+                                           activity[@"details"] = currentSong.title;
+                                           activity[@"state"] = currentSong.artist;
+
+                                           if (currentSong.coverURL != nil) {
+                                               activity[@"assets"] = @{
+                                                   @"large_image" : [currentSong coverURL],
+                                                   @"large_text" : [currentSong album]
+                                               };
+                                           }
+
+                                           args[@"activity"] = activity;
+                                       }
+
+                                       NSDictionary *newPayload = @{
+                                           @"cmd" : @"SET_ACTIVITY",
+                                           @"nonce" : NSUUID.UUID.UUIDString,
+                                           @"args" : args
+                                       };
+
+                                       if (!sendMessage(finalFd, 1, newPayload)) {
+                                           exit(EXIT_FAILURE);
+                                       }
+
+                                       NSDictionary *newResponse = readReply(finalFd);
+                                       if (!newResponse) {
+                                           exit(EXIT_FAILURE);
+                                       }
+
+                                       if([newResponse[@"evt"] isEqual:@"ERROR"]) {
+                                           printf("[ERROR]: %s\n",
+                                                  [newResponse[@"data"][@"message"] UTF8String]);
+                                           exit(EXIT_FAILURE);
+                                       }
+                                     }];
+
+        [timer fire];
+        CFRunLoopRun();
     }
 
-    if (finalFd == -1) {
-      printf("Discord is not connected, open Discord and retry.\n");
-      return EXIT_FAILURE;
-    }
-
-    NSData *data = [NSJSONSerialization dataWithJSONObject:@{
-      @"v" : @1,
-      @"client_id" : clientId
-    }
-                                                   options:0
-                                                     error:&error];
-
-    if (!data) {
-      printf("%s\n", [error description].UTF8String);
-      return EXIT_FAILURE;
-    }
-
-    uint32_t header[2] = {0, (uint32_t)data.length};
-    ssize_t sent = write(finalFd, header, sizeof(header));
-    if (sent != sizeof(header)) {
-      // printf("Impossible d'envoyer l'en-tête\n");
-      return EXIT_FAILURE;
-    }
-  }
-
-  return EXIT_SUCCESS;
+    return EXIT_SUCCESS;
 }
