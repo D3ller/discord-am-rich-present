@@ -1,8 +1,6 @@
 #import <AppKit/AppKit.h>
-#import <Foundation/Foundation.h>
 
 #import "AppleMusic.h"
-#import "Track.h"
 
 @implementation AppleMusic
 
@@ -33,7 +31,8 @@
     NSString *appleScript = @"tell application \"Music\" to if player state is "
                             @"in {paused,playing} then "
                             @"(artist of current track) & (ASCII character 31) "
-                            @"& (name of current track)";
+                            @"& (name of current track) & (ASCII character 31) "
+                            @"& (album of current track)";
     NSAppleScript *script = [[NSAppleScript alloc] initWithSource:appleScript];
     NSString *scriptResult = [script executeAndReturnError:&error].stringValue;
 
@@ -44,19 +43,21 @@
 
     NSArray *appleMusicTrack =
         [scriptResult componentsSeparatedByString:@"\x1F"];
-    if (appleMusicTrack.count < 2) {
+    if (appleMusicTrack.count < 3) {
       return nil;
     }
 
     NSString *title = appleMusicTrack[1];
     NSString *artist = appleMusicTrack[0];
+    NSString *album = appleMusicTrack[2];
+    
     NSString *cacheCoverUrl = [_cache objectForKey:scriptResult];
 
     if (cacheCoverUrl == nil) {
       coverURL = [self getAlbumCoverUrl:title artist:artist];
       if (coverURL != nil) {
         [_cache setObject:coverURL forKey:scriptResult];
-        NSLog(@"mis en cache");
+        NSLog(@"%@ has been cached", scriptResult);
       }
     } else {
       coverURL = cacheCoverUrl;
@@ -64,7 +65,7 @@
 
     finalTrack = [[Track alloc] initWithTitle:appleMusicTrack[1]
                                        artist:appleMusicTrack[0]
-                                     coverURL:coverURL];
+                                     coverURL:coverURL album:album];
 
     _current_track = finalTrack;
   }

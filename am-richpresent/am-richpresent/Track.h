@@ -7,9 +7,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSString *title;
 @property(nonatomic, copy) NSString *artist;
 @property(nonatomic, copy, nullable) NSString *coverURL;
+@property(nonatomic, copy, nullable) NSString *album;
 
 - (instancetype)init NS_UNAVAILABLE;
-- (instancetype)initWithTitle:(NSString *)title artist:(NSString *)artist coverURL:(nullable NSString *)coverURL;
+- (instancetype)initWithTitle:(NSString *)title artist:(NSString *)artist coverURL:(nullable NSString *)coverURL album:(nullable NSString *)album;
 
 @end
 
