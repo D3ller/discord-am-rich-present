@@ -6,41 +6,19 @@ Show what you're listening to on Apple Music on your Discord profile.
 
 - macOS
 - The Discord desktop app
-- Apple's command line tools: `xcode-select --install`
+- [Homebrew](https://brew.sh)
 
 ## Install
 
-Clone the repository
-
 ```bash
-git clone https://github.com/D3ller/discord-am-rich-present.git
-cd discord-am-rich-present
+brew trust --tap d3ller/tap
+brew install d3ller/tap/discord-am-richpresent
+brew services start discord-am-richpresent
 ```
 
-Build the program
+The program now starts when you log in. On first launch, macOS asks to let it control Music: allow it, so it can read what you're playing.
 
-```bash
-clang -fobjc-arc -Wall -framework Foundation -framework AppKit am-richpresent/am-richpresent/*.m -o discord-am-richpresent
-```
-
-Move it to `/usr/local/bin`
-
-```bash
-sudo mkdir -p /usr/local/bin
-sudo cp discord-am-richpresent /usr/local/bin/discord-am-richpresent
-```
-
-Add it to launchd, so it starts when you log in
-
-```bash
-mkdir -p ~/Library/LaunchAgents
-cp moe.molly.am-richpresent.plist ~/Library/LaunchAgents/
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/moe.molly.am-richpresent.plist
-```
-
-On first launch, macOS asks to let the program control Music: allow it, so it can read what you're playing.
-
-Logs are written to `/tmp/am-richpresent.log`.
+Logs are written to `$(brew --prefix)/var/log/discord-am-richpresent.log`.
 
 ## Use your own application (optional)
 
@@ -52,18 +30,45 @@ Copy its client ID, save it, then restart the program
 
 ```bash
 defaults write moe.molly.am-richpresent CLIENT_ID <your_client_id>
-launchctl kickstart -k gui/$(id -u)/moe.molly.am-richpresent
+brew services restart discord-am-richpresent
 ```
 
 ## Update
 
-Pull the latest changes, build and copy the program again, then restart it
-
 ```bash
-launchctl kickstart -k gui/$(id -u)/moe.molly.am-richpresent
+brew update && brew upgrade discord-am-richpresent
+brew services restart discord-am-richpresent
 ```
 
 ## Uninstall
+
+```bash
+brew services stop discord-am-richpresent
+brew uninstall discord-am-richpresent
+```
+
+## Build from source
+
+You need Apple's command line tools: `xcode-select --install`.
+
+```bash
+git clone https://github.com/D3ller/discord-am-rich-present.git
+cd discord-am-rich-present
+clang -fobjc-arc -Wall -framework Foundation -framework AppKit am-richpresent/am-richpresent/*.m -o discord-am-richpresent
+./discord-am-richpresent
+```
+
+To start it at login without Homebrew, copy it to `/usr/local/bin` and load the launch agent
+
+```bash
+sudo mkdir -p /usr/local/bin
+sudo cp discord-am-richpresent /usr/local/bin/discord-am-richpresent
+mkdir -p ~/Library/LaunchAgents
+cp moe.molly.am-richpresent.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/moe.molly.am-richpresent.plist
+```
+
+This agent writes its logs to `/tmp/am-richpresent.log`. To remove it:
 
 ```bash
 launchctl bootout gui/$(id -u)/moe.molly.am-richpresent
