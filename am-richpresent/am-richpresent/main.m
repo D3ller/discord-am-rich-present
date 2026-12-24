@@ -82,8 +82,34 @@ static BOOL verifyClientId(NSString *clientId) {
     return YES;
 }
 
+static int connectDiscord(void) {
+    NSUInteger i = 0;
+
+    while (i < 10) {
+        NSString *socketPath =
+            [NSString stringWithFormat:@"%@/discord-ipc-%lu", NSTemporaryDirectory(), i];
+        int fd = socket(PF_LOCAL, SOCK_STREAM, 0);
+        struct sockaddr_un address = {0};
+        if (fd == -1) {
+            i++;
+            continue;
+        }
+        address.sun_family = AF_UNIX;
+        strlcpy(address.sun_path, socketPath.UTF8String, sizeof(address.sun_path));
+        if (connect(fd, (struct sockaddr *)&address, sizeof(address)) == 0) {
+            return fd;
+        }
+        close(fd);
+        i++;
+    }
+
+    return -1;
+}
+
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
+
+        setvbuf(stdout, NULL, _IOLBF, 0);
 
         NSUserDefaults *userDefault =
             [[NSUserDefaults alloc] initWithSuiteName:@"moe.molly.am-richpresent"];
@@ -93,31 +119,11 @@ int main(int argc, const char *argv[]) {
             return EXIT_FAILURE;
         }
 
-        int finalFd = -1;
-        NSUInteger i = 0;
+        int finalFd = connectDiscord();
 
-        while (i < 10) {
-            NSString *socketPath =
-                [NSString stringWithFormat:@"%@/discord-ipc-%lu", NSTemporaryDirectory(), i];
-            int fd = socket(PF_LOCAL, SOCK_STREAM, 0);
-            struct sockaddr_un address = {0};
-            if (fd == -1) {
-                i++;
-                continue;
-            }
-            address.sun_family = AF_UNIX;
-            strlcpy(address.sun_path, socketPath.UTF8String, sizeof(address.sun_path));
-            if (connect(fd, (struct sockaddr *)&address, sizeof(address)) == 0) {
-                finalFd = fd;
-                break;
-            }
-            close(fd);
-            i++;
-        }
-
-        if (finalFd == -1) {
-            printf("[ERROR]: Discord is not connected, open Discord and retry.\n");
-            return EXIT_FAILURE;
+        while (finalFd == -1) {
+            sleep(20);
+            finalFd = connectDiscord();
         }
 
         NSDictionary *payload = @{@"v" : @1, @"client_id" : clientId};
@@ -131,11 +137,11 @@ int main(int argc, const char *argv[]) {
         }
 
         if (![response[@"evt"] isEqualToString:@"READY"]) {
-            NSLog(@"[ERROR]: Discord is not ready");
+            printf("[ERROR]: Discord is not ready\n");
             return EXIT_FAILURE;
         }
 
-        NSLog(@"%@", @"Apple Music RPC is Ready");
+        printf("Apple Music RPC is Ready\n");
 
         AppleMusic *appleMusic = [[AppleMusic alloc] init];
 
@@ -154,6 +160,17 @@ int main(int argc, const char *argv[]) {
                                            activity[@"type"] = @2;
                                            activity[@"details"] = currentSong.title;
                                            activity[@"state"] = currentSong.artist;
+
+                                           time_t now = time(NULL);
+                                           long long start = ((long long)now -
+                                                              (long long)[currentSong position]) *
+                                                             1000;
+                                           long long end =
+                                               start + (long long)[currentSong duration] * 1000;
+
+                                           activity[@"timestamps"] =
+                                               @{@"start" : @(start),
+                                                 @"end" : @(end)};
 
                                            if (currentSong.coverURL != nil) {
                                                activity[@"assets"] = @{
@@ -180,7 +197,7 @@ int main(int argc, const char *argv[]) {
                                            exit(EXIT_FAILURE);
                                        }
 
-                                       if([newResponse[@"evt"] isEqual:@"ERROR"]) {
+                                       if ([newResponse[@"evt"] isEqual:@"ERROR"]) {
                                            printf("[ERROR]: %s\n",
                                                   [newResponse[@"data"][@"message"] UTF8String]);
                                            exit(EXIT_FAILURE);
