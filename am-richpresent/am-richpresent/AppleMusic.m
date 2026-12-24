@@ -35,7 +35,10 @@
                                 @"& (name of current track) & (ASCII character 31) "
                                 @"& (album of current track) & (ASCII character 31)"
                                 @"& (duration of current track) & (ASCII character 31) "
-                                @"& player position";
+                                @"& player position & (ASCII character 31) "
+                                @"& player state";
+
+        NSLog(@"%@", appleScript);
         
         NSAppleScript *script = [[NSAppleScript alloc] initWithSource:appleScript];
         NSString *scriptResult = [script executeAndReturnError:&error].stringValue;
@@ -47,7 +50,7 @@
 
         NSArray *appleMusicTrack = [scriptResult componentsSeparatedByString:@"\x1F"];
 
-        if (appleMusicTrack.count < 5) {
+        if (appleMusicTrack.count < 6) {
             return nil;
         }
 
@@ -56,7 +59,8 @@
         NSString *album = appleMusicTrack[2];
         double duration = [appleMusicTrack[3] doubleValue];
         double position = [appleMusicTrack[4] doubleValue];
-
+        BOOL isPlaying = [[NSString stringWithFormat:@"%@", appleMusicTrack[5]] isEqualToString:@"playing"];
+        
         NSString *cacheKey = [NSString stringWithFormat:@"%@\x1F%@", artist, title];
         NSString *cacheCoverUrl = [_cache objectForKey:cacheKey];
 
@@ -73,7 +77,7 @@
                                            artist:appleMusicTrack[0]
                                          coverURL:coverURL
                                             album:album
-                                         duration:duration position:position];
+                                         duration:duration position:position isPlaying:isPlaying];
 
         _current_track = finalTrack;
     }

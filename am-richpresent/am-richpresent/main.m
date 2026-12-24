@@ -110,7 +110,7 @@ int main(int argc, const char *argv[]) {
         NSString *clientId = [userDefault stringForKey:@"CLIENT_ID"];
 
         if (clientId == nil) {
-            //my bot client id (named "Apple Music")
+            // my bot client id (named "Apple Music")
             clientId = @"1584306268460552475";
         }
 
@@ -157,19 +157,22 @@ int main(int argc, const char *argv[]) {
                                            NSMutableDictionary *activity =
                                                [NSMutableDictionary dictionary];
                                            activity[@"type"] = @2;
-                                           activity[@"details"] = currentSong.title;
+                                           activity[@"details"] = currentSong.isPlaying == 1 ? currentSong.title : [NSString stringWithFormat:@"(paused) %@", currentSong.title];
                                            activity[@"state"] = currentSong.artist;
 
-                                           time_t now = time(NULL);
-                                           long long start = ((long long)now -
-                                                              (long long)[currentSong position]) *
-                                                             1000;
-                                           long long end =
-                                               start + (long long)[currentSong duration] * 1000;
+                                           if ([currentSong isPlaying]) {
+                                               time_t now = time(NULL);
+                                               long long start =
+                                                   ((long long)now -
+                                                    (long long)[currentSong position]) *
+                                                   1000;
+                                               long long end =
+                                                   start + (long long)[currentSong duration] * 1000;
 
-                                           activity[@"timestamps"] =
-                                               @{@"start" : @(start),
-                                                 @"end" : @(end)};
+                                               activity[@"timestamps"] =
+                                                   @{@"start" : @(start),
+                                                     @"end" : @(end)};
+                                           }
 
                                            if (currentSong.coverURL != nil) {
                                                activity[@"assets"] = @{
