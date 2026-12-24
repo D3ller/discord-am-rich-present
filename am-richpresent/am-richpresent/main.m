@@ -67,12 +67,6 @@ static NSDictionary *_Nullable readReply(int fd) {
 
 static BOOL verifyClientId(NSString *clientId) {
 
-    if (clientId == nil) {
-        printf("[ERROR]: Missing CLIENT_ID, run:\n"
-               "defaults write moe.molly.am-richpresent CLIENT_ID <your id>\n");
-        return NO;
-    }
-
     if ([clientId isEqualToString:@"YOUR_CLIENT_ID"]) {
         printf("[ERROR]: Invalid CLIENT_ID, run\n"
                "defaults write moe.molly.am-richpresent CLIENT_ID <your id>\n");
@@ -114,6 +108,11 @@ int main(int argc, const char *argv[]) {
         NSUserDefaults *userDefault =
             [[NSUserDefaults alloc] initWithSuiteName:@"moe.molly.am-richpresent"];
         NSString *clientId = [userDefault stringForKey:@"CLIENT_ID"];
+
+        if (clientId == nil) {
+            //my bot client id (named "Apple Music")
+            clientId = @"1584306268460552475";
+        }
 
         if (!verifyClientId(clientId)) {
             return EXIT_FAILURE;
