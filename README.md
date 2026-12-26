@@ -2,6 +2,8 @@
 
 Show what you're listening to on Apple Music on your Discord profile.
 
+![Preview](./assets/preview.png)
+
 ## Requirements
 
 - macOS
