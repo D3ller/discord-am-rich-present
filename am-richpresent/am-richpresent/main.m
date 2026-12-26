@@ -1,9 +1,12 @@
 #import <Foundation/Foundation.h>
+
 #import <sys/socket.h>
 #import <sys/un.h>
 #import <unistd.h>
 
+#import "AppleStatusBar.h"
 #import "AppleMusic.h"
+
 
 static BOOL sendMessage(int fd, uint32_t type, NSDictionary *dic) {
 
@@ -145,6 +148,10 @@ int main(int argc, const char *argv[]) {
 
         printf("Apple Music RPC is Ready\n");
 
+        [NSApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        
+        NS_VALID_UNTIL_END_OF_SCOPE AppleStatusBar *statusBar = [AppleStatusBar new];
         AppleMusic *appleMusic = [[AppleMusic alloc] init];
 
         NSTimer *timer = [NSTimer
@@ -223,7 +230,7 @@ int main(int argc, const char *argv[]) {
                                      }];
 
         [timer fire];
-        CFRunLoopRun();
+        [NSApp run];
     }
 
     return EXIT_SUCCESS;
