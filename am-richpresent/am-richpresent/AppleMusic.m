@@ -37,8 +37,6 @@
                                 @"& (duration of current track) & (ASCII character 31) "
                                 @"& player position & (ASCII character 31) "
                                 @"& player state";
-
-        NSLog(@"%@", appleScript);
         
         NSAppleScript *script = [[NSAppleScript alloc] initWithSource:appleScript];
         NSString *scriptResult = [script executeAndReturnError:&error].stringValue;
