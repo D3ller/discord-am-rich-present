@@ -33,6 +33,15 @@ defaults write moe.molly.am-richpresent CLIENT_ID <your_client_id>
 brew services restart discord-am-richpresent
 ```
 
+## Disable the button (optional)
+
+To hide the GitHub button, run:
+
+```bash
+defaults write moe.molly.am-richpresent buttonEnabled -bool NO
+brew services restart discord-am-richpresent
+```
+
 ## Update
 
 ```bash

@@ -109,6 +109,9 @@ int main(int argc, const char *argv[]) {
             [[NSUserDefaults alloc] initWithSuiteName:@"moe.molly.am-richpresent"];
         NSString *clientId = [userDefault stringForKey:@"CLIENT_ID"];
 
+        [userDefault registerDefaults:@{@"buttonEnabled" : @YES}];
+        BOOL buttonEnabled = [userDefault boolForKey:@"buttonEnabled"];
+
         if (clientId == nil) {
             // my bot client id (named "Apple Music")
             clientId = @"1584306268460552475";
@@ -157,13 +160,20 @@ int main(int argc, const char *argv[]) {
                                            NSMutableDictionary *activity =
                                                [NSMutableDictionary dictionary];
                                            activity[@"type"] = @2;
-                                           activity[@"details"] = currentSong.isPlaying == 1 ? currentSong.title : [NSString stringWithFormat:@"⏸ %@", currentSong.title];
+                                           activity[@"details"] =
+                                               currentSong.isPlaying == 1
+                                                   ? currentSong.title
+                                                   : [NSString stringWithFormat:@"⏸ %@",
+                                                                                currentSong.title];
                                            activity[@"state"] = currentSong.artist;
-                                           
-                                           activity[@"buttons"] = @[
-                                               @{@"label" : @"GitHub Repository",
-                                                 @"url" : @"https://github.com/D3ller/discord-am-rich-present"}
-                                           ];
+
+                                           if (buttonEnabled) {
+                                               activity[@"buttons"] = @[ @{
+                                                   @"label" : @"GitHub Repository",
+                                                   @"url" : @"https://github.com/D3ller/"
+                                                            @"discord-am-rich-present"
+                                               } ];
+                                           }
 
                                            if ([currentSong isPlaying]) {
                                                time_t now = time(NULL);
@@ -182,7 +192,8 @@ int main(int argc, const char *argv[]) {
                                            if (currentSong.coverURL != nil) {
                                                activity[@"assets"] = @{
                                                    @"large_image" : [currentSong coverURL],
-                                                   @"large_text" : [currentSong album] ?: currentSong.title
+                                                   @"large_text" : [currentSong album]
+                                                       ?: currentSong.title
                                                };
                                            }
 
