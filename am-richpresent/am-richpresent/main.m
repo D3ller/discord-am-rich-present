@@ -159,6 +159,11 @@ int main(int argc, const char *argv[]) {
                                            activity[@"type"] = @2;
                                            activity[@"details"] = currentSong.isPlaying == 1 ? currentSong.title : [NSString stringWithFormat:@"(paused) %@", currentSong.title];
                                            activity[@"state"] = currentSong.artist;
+                                           
+                                           activity[@"buttons"] = @[
+                                               @{@"label" : @"GitHub Repository",
+                                                 @"url" : @"https://github.com/D3ller/discord-am-rich-present"}
+                                           ];
 
                                            if ([currentSong isPlaying]) {
                                                time_t now = time(NULL);
