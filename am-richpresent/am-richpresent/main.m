@@ -182,7 +182,7 @@ int main(int argc, const char *argv[]) {
                                            if (currentSong.coverURL != nil) {
                                                activity[@"assets"] = @{
                                                    @"large_image" : [currentSong coverURL],
-                                                   @"large_text" : [currentSong album]
+                                                   @"large_text" : [currentSong album] ?: currentSong.title
                                                };
                                            }
 
