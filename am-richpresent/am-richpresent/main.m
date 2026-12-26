@@ -157,7 +157,7 @@ int main(int argc, const char *argv[]) {
                                            NSMutableDictionary *activity =
                                                [NSMutableDictionary dictionary];
                                            activity[@"type"] = @2;
-                                           activity[@"details"] = currentSong.isPlaying == 1 ? currentSong.title : [NSString stringWithFormat:@"(paused) %@", currentSong.title];
+                                           activity[@"details"] = currentSong.isPlaying == 1 ? currentSong.title : [NSString stringWithFormat:@"⏸ %@", currentSong.title];
                                            activity[@"state"] = currentSong.artist;
                                            
                                            activity[@"buttons"] = @[
